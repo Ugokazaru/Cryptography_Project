@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge Cipher: Encryption with Rune Factory 3 Weapons</title>
+<style>
+:root{
+  --bg:#060d08; --panel:rgba(7,15,9,.84); --ink:#e4f4e4; --muted:#a4c0a8; --line:#2a4d32;
+  --accent:#7ddc4f; --accent-ink:#06130a; --chip:#12281a; --err:#ff9a8c; --ok:#8cf0a5;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg) url("background.jpg") center/cover fixed no-repeat;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px 56px}
+main{max-width:860px;margin:0 auto}
+h1{font:700 clamp(1.9rem,5vw,2.8rem)/1.1 "Iowan Old Style",Palatino,Georgia,serif;margin:8px 0 6px;letter-spacing:-.01em}
+.lead{color:var(--muted);margin:0 0 24px;max-width:62ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.modes{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.modes input{position:absolute;opacity:0;pointer-events:none}
+.modes label{padding:9px 20px;cursor:pointer;font-weight:600;color:var(--muted)}
+.modes input:checked + label{background:var(--accent);color:var(--accent-ink)}
+.modes input:focus-visible + label{outline:3px solid var(--ink);outline-offset:-3px}
+label.field{display:block;font-weight:600;margin:12px 0 6px}
+textarea{width:100%;min-height:120px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+textarea.mono,.out{font-family:ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;letter-spacing:.02em}
+textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:inherit;font-weight:600;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:hover{filter:brightness(1.07)}
+.out{min-height:84px;padding:12px;border:1px dashed var(--line);border-radius:8px;overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-all}
+.status{min-height:1.5em;margin-top:10px;font-size:.95rem}
+.status.err{color:var(--err)} .status.ok{color:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{background:var(--chip);border-radius:6px;padding:3px 8px;font-size:.82rem}
+.chip b{font-family:ui-monospace,Menlo,Consolas,monospace}
+details{margin-top:22px}
+summary{cursor:pointer;font-weight:600;padding:6px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin-top:8px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td:first-child{font-family:ui-monospace,Menlo,Consolas,monospace}
+.note{color:var(--muted);font-size:.9rem;margin-top:18px;max-width:70ch}
+@media (prefers-reduced-motion:no-preference){button{transition:filter .15s}}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(3,9,5,.50),rgba(3,9,5,.80))}
+h1,.lead{text-shadow:0 2px 14px rgba(0,0,0,.85)}
+.lead{color:var(--ink)}
+h1{color:var(--accent)}
+.card,details,.note{backdrop-filter:blur(6px)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 16px}
+.footer{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-top:18px}
+.footer .note{flex:1 1 300px;margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--ink)}
+.sticker{width:clamp(110px,18vw,170px);height:auto;margin-left:auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.55));pointer-events:none;user-select:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Forge Cipher</h1>
+  <p class="lead">Each character is replaced by a Rune Factory 3 weapon and written as its category code plus its order number on the wiki. Example: Durandel is <code>SS16</code>.</p>
+
+  <section class="card" aria-label="Cipher">
+    <div class="modes" role="radiogroup" aria-label="Mode">
+      <input type="radio" name="mode" id="m-enc" value="enc" checked><label for="m-enc">Encrypt</label>
+      <input type="radio" name="mode" id="m-dec" value="dec"><label for="m-dec">Decrypt</label>
+    </div>
+
+    <label class="field" for="input" id="in-label">Plaintext</label>
+    <textarea id="input" placeholder="Type your text here"></textarea>
+
+    <div class="row">
+      <button class="primary" id="go">Encrypt</button>
+      <button id="swap">Use result as input</button>
+      <button id="clear">Clear</button>
+    </div>
+
+    <label class="field" id="out-label">Result</label>
+    <div class="out" id="out" aria-labelledby="out-label"></div>
+    <div class="row"><button id="copy">Copy result</button></div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="chips" id="chips" aria-label="Weapons used"></div>
+  </section>
+
+  <details>
+    <summary>Full codebook (64 codes)</summary>
+    <div class="scroll"><table id="book"><thead><tr><th>Code</th><th>Weapon</th><th>Character</th><th>Type</th></tr></thead><tbody></tbody></table></div>
+  </details>
+
+  <div class="footer">
+    <p class="note">How it works: each character’s main code comes from Short Sword (SS01 to SS33), and digits come from Dual Blades (DB01 to DB10). The remaining Dual Blades (DB11 to DB31) are extra codes for frequent characters. When encrypting, the program picks one of the available codes at random, so the same text can produce different results, and every result still decrypts correctly.</p>
+    <img class="sticker" src="nicc.png" alt="" aria-hidden="true">
+  </div>
+</main>
+
+<script>
+/* Weapon order follows the RF3 wiki tables (default sort: Level ascending) */
+const SS = ["Broadsword","Steel Sword","Steel Sword+","Cutlass","Back Scratcher","Aquasword","Windsword","Defender","Burnin' Blade","Gaia Sword","Spoon","Sakura","Luck Blade","Aerial Blade","Sunspot","Durandel","Grantale","Veggieblade","Smash Blade","Chaos Blade","Icifier","Star Saber","Soul Eater","Gorgeous Sword","Snakesword","Raventine","Dragonslayer","Platinum Sword","Platinum Sword+","Invisisword","Rune Blade","Gravios","Rune Legend"];
+const DB = ["Short Dagger","Steel Edge","Iron Edge","Thief Knife","Frost Edge","Double Scratch","Steel Katana","Wind Edge","Broken Wall","Salamander","Acutorimass","Rampage","Sonic Dagger","Desert Wind","Twin Leeks","Twin Blade","Heart Fire","Force Divide","Orcus Sword","Deep Blizzard","Chaos Edge","Invite Dark","Priest Saber","Gorgeous Lx","Efreet","Dragoon Claw","Platinum Edge","Emerald Edge","Rune Edge","Earnest Edge","Twin Justice"];
+
+/* Characters for the main codes (SS01-SS33) and digits (DB01-DB10) */
+const SS_CHARS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", " ", ".", ",", "!", "?", "-", "'"];
+const DIGITS = [..."0123456789"];
+/* 21 extra codes (DB11-DB31) for the most frequent characters */
+const EXTRA = ["A","A","A","A","N","N","N","I","I","E","E"," "," ","K","T","R","U","D","S","M","L"];
+
+const pad = n => String(n).padStart(2, "0");
+const ENC = {};   /* character -> list of codes */
+const DEC = {};   /* code -> character */
+const BOOK = [];  /* for the table */
+
+function add(code, weapon, ch, kind){
+  (ENC[ch] = ENC[ch] || []).push(code);
+  DEC[code] = ch;
+  BOOK.push({code, weapon, ch, kind});
+}
+SS_CHARS.forEach((ch,i) => add("SS"+pad(i+1), SS[i], ch, /[A-Z]/.test(ch) ? "Letter" : ch === " " ? "Space" : "Punctuation"));
+DIGITS.forEach((ch,i) => add("DB"+pad(i+1), DB[i], ch, "Digit"));
+EXTRA.forEach((ch,i) => add("DB"+pad(i+11), DB[i+10], ch, "Extra code"));
+
+const WEAPON = Object.fromEntries(BOOK.map(b => [b.code, b.weapon]));
+const show = ch => ch === " " ? "space" : ch;
+
+/* Encrypt: pick one random code for each character */
+function encrypt(text){
+  const clean = text.toUpperCase().replace(/\s+/g, " ");
+  const skipped = new Set(); const codes = []; let kept = "";
+  for (const ch of clean){
+    const opts = ENC[ch];
+    if (!opts){ skipped.add(ch); continue; }
+    codes.push(opts[Math.floor(Math.random() * opts.length)]);
+    kept += ch;
+  }
+  return {codes, kept, skipped:[...skipped]};
+}
+
+/* Decrypt: split into 4-character chunks and look each up */
+function decrypt(text){
+  const s = text.replace(/\s+/g, "").toUpperCase();
+  if (s.length % 4 !== 0) return {error:"Code length must be a multiple of 4 characters (each code looks like SS16). Check for missing characters."};
+  let out = ""; const codes = [];
+  for (let i = 0; i < s.length; i += 4){
+    const c = s.slice(i, i+4);
+    if (!(c in DEC)) return {error:"Code “" + c + "” at position " + (i/4 + 1) + " is not in the codebook."};
+    out += DEC[c]; codes.push(c);
+  }
+  return {text:out, codes};
+}
+
+/* --- UI --- */
+const $ = id => document.getElementById(id);
+const modeOf = () => document.querySelector('input[name="mode"]:checked').value;
+
+function setMode(){
+  const enc = modeOf() === "enc";
+  $("in-label").textContent = enc ? "Plaintext" : "Code to decrypt";
+  $("input").placeholder = enc ? "Type your text here" : "Paste code, e.g. SS16SS01DB12";
+  $("input").classList.toggle("mono", !enc);
+  $("go").textContent = enc ? "Encrypt" : "Decrypt";
+  $("out-label").textContent = enc ? "Result code" : "Result text";
+  $("out").classList.toggle("mono", enc);
+  clearResult();
+}
+function clearResult(){ $("out").textContent = ""; $("chips").replaceChildren(); status("", ""); }
+function status(msg, cls){ const s = $("status"); s.textContent = msg; s.className = "status " + cls; }
+
+function chips(codes){
+  const box = $("chips"); box.replaceChildren();
+  codes.forEach(c => {
+    const d = document.createElement("span"); d.className = "chip";
+    const b = document.createElement("b"); b.textContent = c;
+    d.append(b, " " + WEAPON[c]); box.append(d);
+  });
+}
+
+function run(){
+  const v = $("input").value;
+  if (!v.trim()){ clearResult(); status("Enter some text first.", "err"); return; }
+  if (modeOf() === "enc"){
+    const r = encrypt(v);
+    const joined = r.codes.join("");
+    $("out").textContent = joined; chips(r.codes);
+    const back = decrypt(joined);
+    let msg = back.text === r.kept ? "Verified: decrypting the result returns the original text." : "";
+    if (r.skipped.length) msg = "Skipped characters not in the codebook: " + r.skipped.map(show).join(", ") + ". " + msg;
+    status(msg, r.skipped.length ? "err" : "ok");
+  } else {
+    const r = decrypt(v);
+    if (r.error){ $("out").textContent = ""; $("chips").replaceChildren(); status(r.error, "err"); return; }
+    $("out").textContent = r.text; chips(r.codes); status("Decrypted successfully.", "ok");
+  }
+}
+
+$("go").onclick = run;
+document.querySelectorAll('input[name="mode"]').forEach(r => r.onchange = setMode);
+$("clear").onclick = () => { $("input").value = ""; clearResult(); $("input").focus(); };
+$("swap").onclick = () => {
+  const res = $("out").textContent; if (!res) return;
+  $("input").value = res;
+  document.getElementById(modeOf() === "enc" ? "m-dec" : "m-enc").checked = true;
+  setMode(); run();
+};
+$("copy").onclick = async () => {
+  const res = $("out").textContent; if (!res) return;
+  try { await navigator.clipboard.writeText(res); status("Result copied.", "ok"); }
+  catch(e){ status("Couldn’t copy automatically. Select the result and copy it manually.", "err"); }
+};
+
+const tb = document.querySelector("#book tbody");
+BOOK.forEach(b => {
+  const tr = document.createElement("tr");
+  [b.code, b.weapon, show(b.ch), b.kind].forEach(t => { const td = document.createElement("td"); td.textContent = t; tr.append(td); });
+  tb.append(tr);
+});
+setMode();
+</script>
+</body>
+</html>
